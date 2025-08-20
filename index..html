@@ -1,0 +1,214 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>外贸业务流程排序·14步</title>
+  <script src="https://cdn.jsdelivr.net/npm/sortablejs@1.15.0/Sortable.min.js"></script>
+  <style>
+    :root{
+      --bg:#0f172a; --panel:#0b1221; --border:#1f2937; --ink:#e5e7eb; --muted:#94a3b8;
+      --ok:#22c55e; --bad:#ef4444; --accent:#3b82f6;
+    }
+    *{box-sizing:border-box}
+    body{
+      margin:0; font-family: "Microsoft YaHei", system-ui, -apple-system, Segoe UI, Roboto;
+      background: radial-gradient(1200px 600px at 70% -10%, #1f2937 0%, var(--bg) 60%);
+      color: var(--ink); min-height:100dvh; display:flex; align-items:center; justify-content:center; padding:16px;
+    }
+    .app{ width:min(1024px,100%); background:linear-gradient(180deg,#0b1221 0%, #0a0f1a 100%);
+      border:1px solid var(--border); border-radius:16px; overflow:hidden; box-shadow:0 10px 40px rgba(0,0,0,.35) }
+    header{ padding:14px 16px; display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap;
+      background:rgba(255,255,255,.03); border-bottom:1px solid var(--border) }
+    .title{ font-weight:800; letter-spacing:.3px }
+    .stats{ display:flex; gap:10px; flex-wrap:wrap; align-items:center }
+    .chip{ background:var(--panel); border:1px solid var(--border); border-radius:10px; padding:8px 12px; display:flex; gap:8px; align-items:center; font-weight:700 }
+    .chip small{ color:var(--muted); font-weight:600 }
+    .btn{ appearance:none; border:none; border-radius:10px; padding:10px 14px; color:var(--ink);
+      background:linear-gradient(180deg,#1f2937 0%, #111827 100%); border:1px solid #303a4a; cursor:pointer; font-weight:800 }
+    .btn:hover{ filter:brightness(1.08) } .btn:active{ transform:translateY(1px) }
+    main{ padding:14px 16px }
+    #list{ list-style:none; margin:0; padding:0; display:grid; grid-template-columns:repeat(2,minmax(260px,1fr)); gap:12px }
+    @media (max-width:760px){ #list{ grid-template-columns:1fr } }
+    .item{
+      display:flex; gap:10px; align-items:flex-start; background:linear-gradient(180deg,#0f1627 0%, #0e1524 100%);
+      border:1px solid var(--border); border-radius:12px; padding:12px; cursor:grab;
+      box-shadow:0 4px 12px rgba(0,0,0,.25); user-select:none; transition: box-shadow .15s ease, transform .12s ease;
+    }
+    .item:active{ cursor:grabbing; transform:scale(0.99) }
+    .n{ min-width:28px; height:28px; border-radius:8px; display:grid; place-items:center; font-weight:800;
+      background:#0b1221; color:#cbd5e1; border:1px solid #223048 }
+    .txt{ line-height:1.45 }
+    .flash-ok{ box-shadow:0 0 0 2px var(--ok) inset !important }
+    .flash-bad{ box-shadow:0 0 0 2px var(--bad) inset !important }
+    footer{ padding:12px 16px; border-top:1px solid var(--border); display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap }
+    .muted{ color:var(--muted) }
+    .hidden{ display:none !important }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <header>
+      <div class="title">外贸业务流程排序 · 14步</div>
+      <div class="stats">
+        <div class="chip"><small>积分</small><span id="score">0</span></div>
+        <div class="chip"><small>用时</small><span id="elapsed">0s</span></div>
+        <div class="chip"><small>倒计时</small><span id="countdown">180s</span></div>
+        <button class="btn" id="restart">重新开始</button>
+      </div>
+    </header>
+
+    <main>
+      <ul id="list" aria-label="流程步骤（可拖拽排序）"></ul>
+    </main>
+
+    <footer>
+      <div class="muted">拖拽卡片完成排序；每次移动会<strong>即时加减分</strong>，不提示答案。全部正确后显示总耗时。</div>
+      <button class="btn hidden" id="playAgain">再玩一次</button>
+    </footer>
+  </div>
+
+  <script>
+    // ========= 配置 =========
+    const TIME_LIMIT_SECONDS = 180;   // 倒计时（秒）。如不需要限时可改为 null
+    const FLASH_MS = 260;             // 对/错描边反馈时长（毫秒）
+
+    // 14 步正确顺序（已修正缺失的引号）
+    const correctSteps = [
+      "营销",
+      "询盘 发盘 还盘 接受 签订合同",
+      "申请开立信用证并通知信用证",
+      "审核接受信用证",
+      "备货 确认购销合同 工厂放货",
+      "选择货代，订舱",
+      "申请检验，取得检验证明",
+      "申请产地证，签发产地证",
+      "办理保险，取得保险单",
+      "货物送到指定地点，报关",
+      "装船出运，取回提单（B/L），发送装运通知",
+      "备齐相关单据办理押汇，货款到账",
+      "出口收汇申报",
+      "出口退税"
+    ];
+
+    // ========= 工具 =========
+    const $ = sel => document.querySelector(sel);
+    function shuffle(a){ const arr=[...a]; for(let i=arr.length-1;i>0;i--){ const j=Math.floor(Math.random()*(i+1)); [arr[i],arr[j]]=[arr[j],arr[i]] } return arr }
+    function renumber(){ [...listEl.children].forEach((li,i)=> li.querySelector('.n').textContent = i+1 ); }
+    function flash(li, ok){ li.classList.add(ok?'flash-ok':'flash-bad'); setTimeout(()=>li.classList.remove(ok?'flash-ok':'flash-bad'), FLASH_MS); }
+
+    // ========= 状态 =========
+    const listEl = $("#list");
+    const scoreEl = $("#score");
+    const elapsedEl = $("#elapsed");
+    const countdownEl = $("#countdown");
+    const restartBtn = $("#restart");
+    const againBtn = $("#playAgain");
+
+    let score = 0;
+    let startTs = 0;
+    let elapsedRAF = 0;
+    let countdownTimer = 0;
+    let sortable = null;
+
+    // ========= 渲染 =========
+    function render(items){
+      listEl.innerHTML = "";
+      items.forEach((t,i)=>{
+        const li = document.createElement("li");
+        li.className = "item";
+        li.dataset.state = "unknown";   // correct / wrong / unknown（用于避免重复加减分）
+        li.innerHTML = `<div class="n">${i+1}</div><div class="txt">${t}</div>`;
+        listEl.appendChild(li);
+      });
+    }
+
+    // ========= 评分与结束检测 =========
+    function checkChange(index){
+      const items = [...listEl.querySelectorAll(".txt")].map(el => el.textContent);
+      const li = listEl.children[index];
+      const isCorrect = items[index] === correctSteps[index];
+
+      const prevState = li.dataset.state || "unknown";
+      const nextState = isCorrect ? "correct" : "wrong";
+
+      // 仅当状态发生变化时才加减分
+      if(prevState !== nextState){
+        score += (nextState === "correct" ? 1 : -1);
+        scoreEl.textContent = String(score);
+        li.dataset.state = nextState;
+        flash(li, isCorrect);
+      }
+
+      // 是否全部正确
+      if(items.every((t,i)=> t === correctSteps[i])){
+        finishGame(false);
+      }
+    }
+
+    function finishGame(timeUp){
+      cancelAnimationFrame(elapsedRAF);
+      if(countdownTimer) clearInterval(countdownTimer);
+      if(sortable) sortable.option("disabled", true);
+
+      const secs = Math.floor((performance.now()-startTs)/1000);
+      toast(timeUp ? `⏰ 时间到！本局得分 ${score} 分。` : `🎉 全部排对！总用时 ${secs} 秒，得分 ${score} 分。`);
+      againBtn.classList.remove("hidden");
+    }
+
+    // ========= 提示 =========
+    function toast(text){
+      const el = document.createElement("div");
+      el.textContent = text;
+      Object.assign(el.style,{
+        position:"fixed", left:"16px", right:"16px", bottom:"16px",
+        padding:"12px 14px", background:"#0b1221", border:"1px solid #1f2937", color:"#e5e7eb",
+        borderRadius:"10px", boxShadow:"0 10px 34px rgba(0,0,0,.35)", textAlign:"center", zIndex:9999
+      });
+      document.body.appendChild(el);
+      setTimeout(()=> el.remove(), 3200);
+    }
+
+    // ========= 启动 / 重置 =========
+    function startGame(){
+      // 重置分数/时间
+      score = 0; scoreEl.textContent = "0";
+      startTs = performance.now(); elapsedEl.textContent = "0s";
+      againBtn.classList.add("hidden");
+
+      // 用时计时（RAF 更顺滑）
+      const tick = () => {
+        elapsedEl.textContent = `${Math.floor((performance.now()-startTs)/1000)}s`;
+        elapsedRAF = requestAnimationFrame(tick);
+      }; cancelAnimationFrame(elapsedRAF); elapsedRAF = requestAnimationFrame(tick);
+
+      // 倒计时
+      if(countdownTimer) clearInterval(countdownTimer);
+      if (TIME_LIMIT_SECONDS == null){
+        countdownEl.textContent = "∞";
+      } else {
+        let left = TIME_LIMIT_SECONDS;
+        countdownEl.textContent = `${left}s`;
+        countdownTimer = setInterval(()=>{
+          left--; countdownEl.textContent = `${left}s`;
+          if(left<=0){ clearInterval(countdownTimer); finishGame(true); }
+        },1000);
+      }
+
+      // 列表 & 拖拽
+      render(shuffle(correctSteps));
+      if(sortable) sortable.destroy();
+      sortable = new Sortable(listEl,{
+        animation:160,
+        onEnd: (evt)=>{ checkChange(evt.newIndex); renumber(); }
+      });
+    }
+
+    restartBtn.addEventListener("click", startGame);
+    againBtn.addEventListener("click", startGame);
+
+    // 运行
+    startGame();
+  </script>
+</body>
+</html>
